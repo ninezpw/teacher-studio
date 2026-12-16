@@ -1,2 +1,3 @@
-// Public URL only. Never put login keys or gateway secrets here.
-window.TS_API_URL = "https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev";
+
+// Teacher Studio RC2 - API Configuration
+window.TS_API_URL = "https://teacher-studio-api.zasxzaaszx3008.workers.dev";
