@@ -634,14 +634,18 @@ const deviceSlot='teacherstudio.device.v1', ticketSlot='teacherstudio.tab.v1';
 function deviceId(){return localStorage.getItem(deviceSlot)||''}
 function randomDevice(){return Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('')}
 async function pinCall(action,body={},auth=pwaKey){
- const r=await fetch(pwaEndpoint(),{method:'POST',cache:'no-store',credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth},body:JSON.stringify({...body,action})});
- const data=await r.json();
- if(!data.ok)throw Error(data.code||'API');
+ let endpoint;try{endpoint=pwaEndpoint()}catch{throw Error('CONFIG_URL')}
+ let r;try{r=await fetch(endpoint,{method:'POST',cache:'no-store',credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth},body:JSON.stringify({...body,action})})}catch{throw Error('NETWORK_OR_CORS')}
+ let data;try{data=await r.json()}catch{throw Error('HTTP_'+r.status+'_NON_JSON')}
+ if(!data?.ok||!r.ok){
+  const known=['WAIT','PIN','UNAUTHORIZED','DEVICE','INVALID','BAD_REQUEST','GATEWAY_NOT_CONFIGURED','GAS_DEPLOYMENT_ERROR','GAS_HTTP_ERROR','GAS_NOT_JSON','GATEWAY_ERROR','BACKEND_ERROR','NOT_CONFIGURED','ORIGIN_DENIED','METHOD_NOT_ALLOWED','NOT_FOUND','SESSION'];
+  throw Error(known.includes(data?.code)?data.code:'HTTP_'+r.status)
+ }
  return data
 }
 function pinLogin(message='',reset=false){
  const setup=reset||!deviceId();
- $('app').innerHTML='<div class="cloudGate"><h1>Teacher Studio</h1><h2>'+ (setup?'ตั้ง PIN สำหรับเครื่องนี้':'ปลดล็อกด้วย PIN')+'</h2><form id="pinForm">'+
+ $('app').innerHTML='<div class="cloudGate"><h1>Teacher Studio</h1><h2>'+ (setup?'ตั้ง PIN สำหรับเครื่องนี้ · RC2.3.1':'ปลดล็อกด้วย PIN')+'</h2><form id="pinForm">'+
  (setup?'<label>รหัสติดตั้ง 64 ตัว<input id="master" type="password" required minlength="64" maxlength="64" autocomplete="off"></label>':'')+
  '<label>PIN 6 หลัก<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="off"></label>'+
  (setup?'<label>ยืนยัน PIN<input id="repeatPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="off"></label>':'')+
@@ -656,7 +660,7 @@ function pinLogin(message='',reset=false){
    const device=deviceId()||randomDevice();
    const result=await pinCall(setup?'deviceEnroll':'deviceUnlock',{device,pin:val('pin')},setup?val('master').trim():'');
    localStorage.setItem(deviceSlot,device);sessionStorage.setItem(ticketSlot,result.ticket);pwaKey=result.ticket;await bootCloud();
-  }catch(err){$('pinMsg').textContent=({WAIT:'ลองใหม่ได้ใน 15 นาที หรือใช้รหัสติดตั้งเพื่อตั้ง PIN ใหม่',PIN:'PIN ไม่ถูกต้อง',UNAUTHORIZED:'ตรวจสอบรหัสติดตั้ง',DEVICE:'กรุณาตั้ง PIN ใหม่ด้วยรหัสติดตั้ง'})[err.message]||'เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ตและการติดตั้งระบบ';}
+  }catch(err){$('pinMsg').textContent=({WAIT:'ลองใหม่ได้ใน 15 นาที หรือใช้รหัสติดตั้งเพื่อตั้ง PIN ใหม่',PIN:'PIN ไม่ถูกต้อง',UNAUTHORIZED:'ตรวจสอบรหัสติดตั้ง',DEVICE:'กรุณาตั้ง PIN ใหม่ด้วยรหัสติดตั้ง'})[err.message]||'บันทึกไม่สำเร็จ';const code=/^(CONFIG_URL|NETWORK_OR_CORS|HTTP_\d{3}(_NON_JSON)?|WAIT|PIN|UNAUTHORIZED|DEVICE|INVALID|BAD_REQUEST|GATEWAY_NOT_CONFIGURED|GAS_DEPLOYMENT_ERROR|GAS_HTTP_ERROR|GAS_NOT_JSON|GATEWAY_ERROR|BACKEND_ERROR|NOT_CONFIGURED|ORIGIN_DENIED|METHOD_NOT_ALLOWED|NOT_FOUND|SESSION)$/.test(err.message)?err.message:'DEVICE_STORAGE_OR_BROWSER';$('pinMsg').textContent+=' · '+code;}
   finally{submit.disabled=false}
  };
 }
